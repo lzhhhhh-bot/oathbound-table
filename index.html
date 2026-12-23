@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>铸誓战桌 · 六境骰决</title><link rel="stylesheet" href="table.css"><body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<symbol id="dice" viewBox="0 0 32 32"><path d="M16 2 29 9v14l-13 7L3 23V9zM3 9l13 7 13-7M16 16v14"/><path stroke-width="1.65" d="M11 9h10m-5-2v4M7 16l5 7m0-5-5 3m13-3 4-2-1 5-3 3z"/></symbol>
+<symbol id="attack" viewBox="0 0 32 32"><path d="M9 20 23 4l6-1-1 6-16 14M5 16l11 11M3 29l7-7M4 3l5 1 6 7-4 4-7-6zM21 17l4 4m-9 6 11-11m-6 6 7 7"/></symbol>
+<symbol id="shield" viewBox="0 0 32 32"><path d="m16 3 12 4-2 13-10 9L6 20 4 7zM16 7v17m-7-12h14"/></symbol>
+<symbol id="leaf" viewBox="0 0 32 32"><path d="M6 24Q1 6 29 3Q28 29 6 24Zm-3 5 18-18m-8 8v-6m2 4h6"/></symbol>
+<symbol id="bolt" viewBox="0 0 32 32"><path d="M19 2 5 19h10l-2 11 14-17H17z"/></symbol>
+<symbol id="wind" viewBox="0 0 32 32"><path d="M3 10h14a4 4 0 1 0-4-4M2 16h24a4 4 0 1 0-4-4M5 22h13a4 4 0 1 1-4 4"/></symbol>
+<symbol id="book" viewBox="0 0 32 32"><path d="M16 8Q9 4 3 6v20q6-2 13 2 7-4 13-2V6q-6-2-13 2v20"/></symbol>
+<symbol id="heart" viewBox="0 0 32 32"><path fill="currentColor" d="M16 28C12 24 2 17 2 10C2 2 12 1 16 8C20 1 30 2 30 10C30 17 20 24 16 28Z"/><path stroke="#fff9db" stroke-width="3" d="M11 15h10m-5-5v10"/></symbol>
+<symbol id="star" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z"/><circle cx="16" cy="16" r="3" fill="#fff6da"/></symbol>
+<symbol id="fire" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2Q24 10 21 17L27 12Q33 27 16 30Q-1 28 5 11L10 17Q16 11 16 2Z"/><path d="M16 19Q9 27 16 28Q23 27 16 19" fill="#ffda79" stroke="none"/></symbol></defs></svg>
+<header><div class="brand"><svg><use href="#dice"/></svg>铸誓战桌<small>六境骰决</small></div><div class="line"><button onclick="rules()" class="thin"><svg><use href="#book"/></svg>规则</button><button id="leave" hidden onclick="exitGame()">离桌</button></div></header>
+<main id="app"></main><div id="fx"></div><canvas id="spark"></canvas><dialog id="modal"><div id="box"></div></dialog><div id="toast" popover="manual"></div>
+<script src="peer.js"></script><script src="game.js"></script><script src="net.js"></script><script src="ui.js"></script></body></html>
