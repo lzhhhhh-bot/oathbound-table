@@ -76,6 +76,26 @@ function ultimateFX(e,h,color){
      c.save();c.rotate(j*2.4);c.translate(0,R*.27*Math.sin(j))
      line([[-R*2,0],[0,-7],[R*(4*q-2),0],[0,4]],1,'#9e32cb',true)
      line([[-R*2,0],[R*(4*q-2),0]],1.6,'#ffedff');c.restore()}break
+   case 6: // 日冕
+    c.rotate(t*3);ring(R*u*.65,9);ring(R*u*.48,3)
+    for(let j=0;j<16;j++){c.rotate(tau/16);let r=R*u
+     line([[r*.62,0],[r*1.45,0],[r*.74,10]],1,'#ffc630',true)}break
+   case 7: // 猛虎爪印
+    c.rotate(-.75)
+    for(let j=-2;j<=2;j++){let z=cl(u*1.6-(j+2)*.15),x=j*R*.28;if(!z)continue
+     line([[x,-R*1.6],[x+14,0],[x,R*(3.2*z-1.6)]],1,'#ff2431',true)
+     line([[x,-R*1.6],[x+5,R*(3.2*z-1.6)]],2,'#ffe6bf')}break
+   case 8: // 双蛇缠绕
+    for(let k of [1,-1]){
+     for(let j=0;j<40;j++){let q=u*8-j*.09,r=R*(1.7-u+j*.009)
+     c.save();c.translate(k*Math.cos(q)*r,k*Math.sin(q)*r);ring(10-j*.22,4,0,tau,j%3?color:'#4a831e');c.restore()}}
+    break
+   case 9: // 齿轮蓄炮
+    c.save();c.rotate(t*7)
+    for(let j=0;j<12;j++){c.rotate(tau/12);line([[R*.66,0],[R*.92,0]],10)}
+    ring(R*.66,8);ring(R*.44,3);c.restore()
+    line([[a.x-b.x,a.y-b.y],[(a.x-b.x)*(1-u),(a.y-b.y)*(1-u)]],16,'#434cff')
+    line([[a.x-b.x,a.y-b.y],[(a.x-b.x)*(1-u),(a.y-b.y)*(1-u)]],5,'#fcfcff');break
    case 5: // 雷云三叉
     for(let j=-1;j<=1;j++){
      let pts=[];for(let i=0;i<=24;i++)pts.push([(j*W*.33*(1-i/24)+Math.sin(i*79+j+Math.floor(t*23))*18)*(i===24?0:1),-H*(1-i/24*u)])

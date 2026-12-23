@@ -1,12 +1,16 @@
 'use strict'
-const faces=['','攻击','防御','回血','火焰','聚气','星印'],sigils=['dice','attack','shield','heart','fire','bolt','star'],mainFace=[4,2,3,2,1,5]
+const faces=['','攻击','防御','回血','火焰','聚气','星印'],sigils=['dice','attack','shield','heart','fire','bolt','star'],mainFace=[4,2,3,2,1,5,3,1,4,5]
 const heroes=[
 ['烬锋','赤焰刀客','焚心','伤害 +1，生命不高于三分之一时改为 +3','火线','破阵斩','燎原势','焚城','#ff884e'],
 ['凝冬','寒霜术士','冰镜','伤害 +1，含防御时额外得 1 盾，双防得 2 盾。双人局含防御得 3 盾','冰棱','霜刃','冰镜阵','永夜霜降','#89d9ff'],
 ['青翎','逐风游侠','穿林','伤害 +1，四种图案（双人三种）改为 +2，五种再穿盾','疾射','双星箭','风之痕','万箭归林','#97de79'],
 ['玄岳','金刚武僧','金身','伤害 +1，含防御额外得 1 盾。双人局固定加 2 盾，双防时加 3 盾','碎石','伏虎拳','金钟罩','山崩','#ffcd58'],
 ['鸦隐','夜幕刺客','索命','伤害 +1，目标不高于半血时改为 +3','夜袭','双匕','潜影','无声绝杀','#da98ff'],
-['惊霄','御雷天师','连雷','伤害 +1，每枚聚气再加 1，至少两枚时抽一张牌','掌雷','霹雳','雷阵','九天雷劫','#62ede3']]
+['惊霄','御雷天师','连雷','伤害 +1，每枚聚气再加 1，至少两枚时抽一张牌','掌雷','霹雳','雷阵','九天雷劫','#62ede3'],
+['曦歌','曜日祭司','朝晖','伤害 +1，含回血再回 1 血（双人回 2）','日芒','流火','晨祷','日轮','#ffd263'],
+['白煞','虎贲战将','猎势','伤害 +1，两枚攻击改为 +3','爪击','撕裂','兽息','虎啸','#ff7465'],
+['青虺','蛊毒药师','蚀骨','伤害 +1，敌方有 1～4 盾时再加 1，火焰配回血可穿透这 1～4 盾','毒针','淬火','续命','蛇吻','#c1ee57'],
+['铜轮','机关匠师','机括','伤害 +1，双聚气得 1 盾，三种以上图案且有聚气再加 1 伤害','铆钉','炮轰','检修','连弩','#9dafff']]
 // name, required symbols, base damage, shield, healing, pierce
 const ultimates=[
  ['焚天断岳',[4,1,6],16,0,0,false],
@@ -14,7 +18,11 @@ const ultimates=[
  ['千羽逐月',[3,4,6],12,0,3,false],
  ['金刚镇世',[2,1,6],13,3,0,false],
  ['幽夜十刃',[1,3,6],14,0,0,true],
- ['雷池天罚',[5,4,6],13,0,0,false]]
+ ['雷池天罚',[5,4,6],13,0,0,false],
+ ['旭日归元',[3,5,6],12,0,4,false],
+ ['猛虎裂阵',[1,4,6],16,0,0,false],
+ ['万蛊噬魂',[4,3,6],14,0,0,true],
+ ['天工重炮',[5,2,6],14,2,0,false]]
 const focusBonus=[[2,0,0],[3,0,0],[0,2,1],[2,1,0],[2,0,0]]
 const cards=[
 ['锻火',1,'出招伤害 +3','attack'],['回春',2,'恢复 5 点生命','leaf'],['移星',1,'任选一骰改成星印','dice'],['换日',1,'再获得一次重掷','dice'],['铁壁',1,'防御时额外减伤 4','shield'],['逆鳞',2,'防御时反击 4 点','attack'],['洞明',1,'本次攻击忽略护盾','wind'],['聚气',0,'获得 2 点气','bolt'],['镜转',1,'攻星、盾气、心火互换','dice'],['结界',1,'获得 4 点护盾','shield'],
@@ -32,22 +40,29 @@ const rand=n=>Math.floor(Math.random()*n),choose=a=>a[rand(a.length)],cap=(n,l,h
 function deal(g,p){
 if(p.hand.length>=5)return
 p.hand.push(rand(cards.length));visual(g,'draw',p.id,p.id,p.hand.length-1)}
-function build(roster){
+const factions=['赤焰','苍澜']
+function hostile(g,i,j){return g.teams?i%2!==j%2:i!==j}
+function build(roster,teams=false){
+teams=teams&&[4,6].includes(roster.length)
 let max=[0,0,36,32,30,27,25][roster.length]
-let g={phase:'play',max,ps:roster.map((r,i)=>({...r,id:i,hp:max,qi:3,armor:i===0?0:roster.length===2?8:Math.round(i*(roster.length===6?2:3)/(roster.length-1)),hand:[rand(4),4+rand(2),6+rand(cards.length-6)]})),turn:0,round:1,log:[],seq:0,track:0,events:[],clock:0}
+let g={teams,phase:'play',max,ps:roster.map((r,i)=>({...r,id:i,hp:max,qi:3,armor:teams?(i%2?(roster.length===4?4:2):0):i===0?0:roster.length===2?8:Math.round(i*(roster.length===6?2:3)/(roster.length-1)),hand:[rand(4),4+rand(2),6+rand(cards.length-6)]})),turn:0,round:1,log:[],seq:0,track:0,events:[],clock:0}
 begin(g);visual(g,'opening',0,0);return g}
 function note(g,s){g.log.unshift(s);g.log.length=Math.min(g.log.length,30)}
 function visual(g,type,by,to,n=0,title=''){g.events.push({type,by,to,n,title,key:++g.track});if(g.events.length>6)g.events.shift()}
 function live(g){return g.ps.filter(p=>p.hp>0)}
 function begin(g){
 let p=g.ps[g.turn]
-Object.assign(g,{phase:'play',dice:[],locks:[],rolls:3,boost:0,pierce:false,played:0,changed:false,target:g.ps.slice(p.id+1).concat(g.ps.slice(0,p.id)).find(q=>q.hp>0).id,clock:Date.now()+75000})
+Object.assign(g,{phase:'play',dice:[],locks:[],rolls:3,boost:0,pierce:false,played:0,changed:false,target:g.ps.slice(p.id+1).concat(g.ps.slice(0,p.id)).find(q=>q.hp>0&&hostile(g,p.id,q.id)).id,clock:Date.now()+75000})
 if(g.round>1){p.qi=Math.min(8,p.qi+2);deal(g,p)}
 note(g,'第 '+g.round+' 轮 · '+p.name+' 行动')}
 function combos(g,focus=false){
 let p=g.ps[g.turn],h=p.h,d=g.dice,counts=faces.map((_,n)=>d.filter(v=>v===n).length),same=Math.max(...counts),unique=counts.filter(Boolean).length,q=g.ps[g.target]
 let [,blades,walls,hearts,fire,charge,stars]=counts,sign=mainFace[h]
 let power=g.boost+([1,3].includes(h)?1:0)+blades+fire+(h===0?p.hp>g.max/3?1:3:h===2?(unique>=(g.ps.length===2?3:4)?2:1):h===4?q.hp<=g.max*.5?3:1:h===5?charge+1:0)
+if(h===6){power++;if(hearts)hearts+=g.ps.length===2?2:1}
+if(h===7)power+=blades>=2?3:1
+if(h===8)power+=q.armor&&q.armor<=4?2:1
+if(h===9){power+=charge&&unique>=3?2:1;if(charge>=2)walls++}
 let [title,recipe,damage,ward,cure,pierce]=ultimates[h]
 let data=[
 [[],true,4,0,0],
@@ -59,7 +74,7 @@ let data=[
 return data.map(([rule,ok,atk,guard,heal],i)=>{
 let cost=i===5?5:focus?2:0
 if(focus&&i<5){let [a,b,c]=focusBonus[i];atk+=a;guard+=b;heal+=c}
-return {rule,cost,ok:!!d.length&&!!ok&&p.qi>=cost&&!(focus&&i===5),name:i===5?title:i===4?'天命一掷':heroes[h][4+i],atk:atk+power,guard:guard+walls+(h===3?(g.ps.length===2?(2+(walls>=2?1:0)):walls?1:0):h===1&&walls?(g.ps.length===2?3:(walls>=2?2:1)):0),heal:heal+hearts,qi:charge,pen:i===5&&pierce||g.pierce||fire>=2||i===4||h===2&&unique>=5,draw:h===5&&(charge>=2||i===5)}})}
+return {rule,cost,ok:!!d.length&&!!ok&&p.qi>=cost&&!(focus&&i===5),name:i===5?title:i===4?'天命一掷':heroes[h][4+i],atk:atk+power,guard:guard+walls+(h===3?(g.ps.length===2?(2+(walls>=2?1:0)):walls?1:0):h===1&&walls?(g.ps.length===2?3:(walls>=2?2:1)):0),heal:heal+hearts,qi:charge,pen:h===8&&fire>0&&hearts>0&&q.armor<=4||i===5&&pierce||g.pierce||fire>=2||i===4||h===2&&unique>=5,draw:h===5&&(charge>=2||i===5)}})}
 function actor(g){return g.phase==='def'?g.target:g.turn}
 function legalCard(g,p,id){
 if(id===11&&!p.armor||id===12&&(!g.dice.length||!g.rolls||p.qi>=8)||id===13&&(p.hp<=3||p.qi===8)||id===16&&!g.dice.includes(4))return false
@@ -83,10 +98,10 @@ note(g,p.name+' 防骰 '+rolls.map(v=>faces[v]).join(' / ')+'，抵消 '+(block+
 visual(g,'def',who,g.turn,n,(id>=0?cards[id][0]+' · ':'')+'格挡 '+(block+shield))
 g.last={rolls,block,shield,n,back}
 for(let a of [p,att])if(!a.hp){note(g,a.name+' 已出局');visual(g,'ko',a.id,a.id)}
-if(live(g).length<=1){g.phase='end';g.winner=live(g)[0]?.id??-1;g.clock=0}
+if(new Set(live(g).map(a=>g.teams?a.id%2:a.id)).size<=1){g.phase='end';g.winner=live(g)[0]?.id??-1;g.clock=0;if(g.teams&&g.winner>=0)note(g,factions[g.winner%2]+' 阵营获胜')}
 else{do{g.turn=(g.turn+1)%g.ps.length;if(!g.turn)g.round++}while(!g.ps[g.turn].hp);begin(g)}
 }else if(op==='target'){
-if(!g.ps[x]?.hp||x===who)return false;g.target=x
+if(!g.ps[x]?.hp||!hostile(g,x,who))return false;g.target=x
 }else if(op==='roll'){
 if(g.rolls<=0||g.locks.filter(Boolean).length===5)return false
 g.dice=Array.from({length:5},(_,i)=>g.locks[i]?g.dice[i]:face());g.rolls--;visual(g,'roll',who,who)
@@ -129,7 +144,7 @@ g.seq++;return true}
 function robot(g){
 let p=g.ps[actor(g)],send=(op,x=0,y=0)=>act(g,p.id,{op,x,y})
 if(g.phase==='def')return send('def',p.hand.findIndex(id=>legalCard(g,p,id)))
-if(!g.dice.length){let targets=live(g).filter(v=>v!==p),victim=choose(targets);send('target',victim.id);return send('roll')}
+if(!g.dice.length){let targets=live(g).filter(v=>hostile(g,p.id,v.id)),victim=choose(targets);send('target',victim.id);return send('roll')}
 let opts=combos(g),best=opts.map((m,k)=>({...m,k})).filter(m=>m.ok).sort((a,b)=>b.atk+b.guard*.7+b.heal*.6-a.atk-a.guard*.7-a.heal*.6)[0]
 if(g.rolls&&best.k<3&&best.atk<11){
 let seen=new Set();g.locks=g.dice.map(v=>{let keep=v===6||v===mainFace[p.h]||v===1||v===4||v===3&&p.hp<=g.max*.45&&!seen.has(3);seen.add(v);return keep})

@@ -1,22 +1,32 @@
 let host=true,mode='solo',me=0,room='',party=[],links=new Map(),peer,upstream,states=null,started=false,connections=[],pc,netInfo='',pendingJoin=false
-const validH=i=>Number.isInteger(i)&&i>=0&&i<6,available=()=>heroes.map((_,i)=>i).filter(h=>!party.some(p=>p.h===h))
+const validH=i=>Number.isInteger(i)&&i>=0&&i<heroes.length,available=()=>heroes.map((_,i)=>i).filter(h=>!party.some(p=>p.h===h))
 function statusMsg(s){netInfo=s;if(!started)home()}
 function resetNet(){
 if(!host)upstream?.send({kind:'leave'});let old=peer;peer=null;links.clear();connections.forEach(c=>c.close());connections=[];old?.destroy();pc=null
 party=[];room='';upstream=null;pendingJoin=false;host=true;me=0;mode='solo';netInfo='';started=false;states=null;clearTimeout(botTimer)}
 function clean(n){return String(n||'').replace(/[^\u3400-\u9fffA-Za-z0-9_·-]/g,'').slice(0,9)||'旅人'}
 function seat(h,name,bot=false){return {h,name:clean(name),bot}}
+let preferTeams=true
+function teamMode(){return preferTeams&&[4,6].includes(count)}
+function refreshRoom(){count=cap(count,Math.max(2,party.length),6);home();broadcast()}
+function swapLane(i){
+ if(!host||started||!teamMode()||i===0||!party[i])return
+ let j=party.findIndex((p,k)=>k>0&&i%2!==k%2)
+ if(j<0)return toast('再邀请一位朋友即可换队')
+ ;[party[i],party[j]]=[party[j],party[i]]
+ refreshRoom()
+}
 function broadcast(){
 if(!host)return
 for(let [l,p] of links){
 let id=party.indexOf(p)
 if(id<0)continue
 let data=states?{...states,ps:states.ps.map(a=>a.id===id?a:{...a,hand:a.hand.map(()=>-1)})}:null
-l.send({kind:'sync',id,party,states:data})}}
+l.send({kind:'sync',id,party,states:data,count,preferTeams})}}
 function kickstart(bots){
 if(!host||started||pendingJoin||party.length+bots<2||party.length+bots>6)return
 while(bots-->0){let h=choose(available());party.push(seat(h,heroes[h][0],true))}
-started=true;states=build(party);seen=0;broadcast();display();schedule()}
+started=true;count=party.length;states=build(party,teamMode());seen=0;broadcast();display();schedule()}
 function runCmd(id,msg){
 if(!host||!states||!msg||msg.seq!==states.seq||!act(states,id,msg))return
 broadcast();display();schedule()}
@@ -31,7 +41,7 @@ if(m.kind==='hi'&&!p){
 if(started||party.length>=6)return l.send({kind:'deny',why:started?'对局已开始':'满桌了'})
 let h=available().includes(m.h)?m.h:available()[0]
 let name=clean(m.name);if(party.some(v=>v.name===name))name=name.slice(0,7)+'·'+(party.length+1)
-p=seat(h,name);links.set(l,p);party.push(p);pendingJoin=false;broadcast();home();return}
+p=seat(h,name);links.set(l,p);party.push(p);pendingJoin=false;refreshRoom();return}
 if(!p)return
 if(m.kind==='leave')return disconnect(l)
 if(m.kind==='hero'&&!started&&available().includes(m.h)){p.h=m.h;broadcast();home()}
@@ -40,7 +50,7 @@ function receiveHost(l,m){
 if(l!==upstream||host||!m||/[<>&'\\]/.test(JSON.stringify(m)))return
 if(m.kind==='deny'){statusMsg(m.why);return}
 if(m.kind!=='sync'||!Array.isArray(m.party)||!m.party[m.id]||m.party.length>6||!m.party.every(p=>validH(p.h)))return
-party=m.party;me=m.id;chosen=party[me].h;states=m.states;started=!!states;netInfo='已入座，等待房主开局'
+count=cap(m.count||m.party.length,2,6);preferTeams=!!m.preferTeams;party=m.party;me=m.id;chosen=party[me].h;states=m.states;started=!!states;netInfo='已入座，等待房主开局'
 if(started)display();else{seen=0;slot=null;home()}}
 function again(){
 if(!host||states?.phase!=='end')return
