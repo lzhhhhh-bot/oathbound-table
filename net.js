@@ -28,11 +28,11 @@ if(!host||started||pendingJoin||party.length+bots<2||party.length+bots>6)return
 while(bots-->0){let h=choose(available());party.push(seat(h,heroes[h][0],true))}
 started=true;count=party.length;states=build(party,teamMode());seen=0;broadcast();display();schedule()}
 function runCmd(id,msg){
-if(!host||!states||!msg||msg.seq!==states.seq||!act(states,id,msg))return
+if(!host||!states||!msg||(states.phase==='cover'?msg.helpKey!==states.helpKey:msg.seq!==states.seq)||!act(states,id,msg))return
 broadcast();display();schedule()}
 function send(op,x=0,y=0){
-if(!states||actor(states)!==me)return
-let m={kind:'act',op,x,y,seq:states.seq}
+if(!states||(actor(states)!==me&&!(states.phase==='cover'&&states.helpers.includes(me))))return
+let m={kind:'act',op,x,y,seq:states.seq,helpKey:states.helpKey}
 if(host)runCmd(me,m);else upstream?.send(m)}
 function handleClient(l,m){
 if(!host||!m||typeof m!=='object')return
