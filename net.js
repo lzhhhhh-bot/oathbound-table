@@ -2,7 +2,7 @@ let host=true,mode='solo',me=0,room='',party=[],links=new Map(),peer,upstream,st
 const validH=i=>Number.isInteger(i)&&i>=0&&i<heroes.length,available=()=>heroes.map((_,i)=>i).filter(h=>!party.some(p=>p.h===h))
 function statusMsg(s){netInfo=s;if(!started)home()}
 function resetNet(){
-if(!host)upstream?.send({kind:'leave'});let old=peer;peer=null;links.clear();connections.forEach(c=>c.close());connections=[];old?.destroy();pc=null
+if(!host)upstream?.send({kind:'leave'});relay?.notifyClose?.();closeRelay();let old=peer;peer=null;links.clear();connections.forEach(c=>c.close());connections=[];old?.destroy();pc=null
 party=[];room='';upstream=null;pendingJoin=false;host=true;me=0;mode='solo';netInfo='';started=false;states=null;clearTimeout(botTimer)}
 function clean(n){return String(n||'').replace(/[^\u3400-\u9fffA-Za-z0-9_·-]/g,'').slice(0,9)||'旅人'}
 function seat(h,name,bot=false){return {h,name:clean(name),bot}}
@@ -16,14 +16,19 @@ function swapLane(i){
  ;[party[i],party[j]]=[party[j],party[i]]
  refreshRoom()
 }
+function syncSeat(l,p){
+ let id=party.indexOf(p)
+ if(id<0)return
+ let data=states?{...states,ps:states.ps.map(a=>a.id===id?a:{...a,hand:a.hand.map(()=>-1)})}:null
+ l.send({kind:'sync',id,party,states:data,count,preferTeams,rev:relay?.revision,remaining:states?.clock-Date.now()})
+}
 function broadcast(){
-if(!host)return
-for(let [l,p] of links){
-let id=party.indexOf(p)
-if(id<0)continue
-let data=states?{...states,ps:states.ps.map(a=>a.id===id?a:{...a,hand:a.hand.map(()=>-1)})}:null
-l.send({kind:'sync',id,party,states:data,count,preferTeams})}}
+ if(!host)return
+ if(relay){relay.revision++;saveRoom()}
+ for(let [l,p] of links)syncSeat(l,p)
+}
 function kickstart(bots){
+if(mode==='net'&&(!relay?.active||party.length<2))return toast('请等待好友入座后再开局')
 if(!host||started||pendingJoin||party.length+bots<2||party.length+bots>6)return
 while(bots-->0){let h=choose(available());party.push(seat(h,heroes[h][0],true))}
 started=true;count=party.length;states=build(party,teamMode());seen=0;broadcast();display();schedule()}
@@ -33,7 +38,7 @@ broadcast();display();schedule()}
 function send(op,x=0,y=0){
 if(!states||(actor(states)!==me&&!(states.phase==='cover'&&states.helpers.includes(me))))return
 let m={kind:'act',op,x,y,seq:states.seq,helpKey:states.helpKey}
-if(host)runCmd(me,m);else upstream?.send(m)}
+if(host)runCmd(me,m);else{if(relay){relay.retry=m;relay.tries=0}upstream?.send(m)}}
 function handleClient(l,m){
 if(!host||!m||typeof m!=='object')return
 let p=links.get(l)
@@ -41,11 +46,11 @@ if(m.kind==='hi'&&!p){
 if(started||party.length>=6)return l.send({kind:'deny',why:started?'对局已开始':'满桌了'})
 let h=available().includes(m.h)?m.h:available()[0]
 let name=clean(m.name);if(party.some(v=>v.name===name))name=name.slice(0,7)+'·'+(party.length+1)
-p=seat(h,name);links.set(l,p);party.push(p);pendingJoin=false;refreshRoom();return}
+p=seat(h,name);if(relay)relay.keys.set(p,m.token);links.set(l,p);party.push(p);pendingJoin=false;refreshRoom();return}
 if(!p)return
 if(m.kind==='leave')return disconnect(l)
 if(m.kind==='hero'&&!started&&available().includes(m.h)){p.h=m.h;broadcast();home()}
-else if(started&&m.kind==='act')runCmd(party.indexOf(p),m)}
+else if(started&&m.kind==='act'){let before=states.seq;runCmd(party.indexOf(p),m);if(before===states.seq)syncSeat(l,p)}}
 function receiveHost(l,m){
 if(l!==upstream||host||!m||/[<>&'\\]/.test(JSON.stringify(m)))return
 if(m.kind==='deny'){statusMsg(m.why);return}
@@ -64,22 +69,6 @@ if(started){states.ps[party.indexOf(p)].bot=true;p.bot=true;note(states,p.name+'
 else{party.splice(party.indexOf(p),1);home()}
 broadcast()}
 else if(!host&&l===upstream){upstream=null;if(started)popup('房主已离线','本局已结束。房主需保持网页打开。'+btn('返回大厅','exitGame(true)'));else statusMsg('连接已关闭，可返回后重试')}}
-function wire(l,guest){
-if(guest)upstream=l
-l.on('data',m=>guest?receiveHost(l,m):handleClient(l,m))
-l.on('iceStateChanged',s=>{if(['failed','closed'].includes(s))disconnect(l)});l.on('close',()=>disconnect(l));l.on('error',()=>disconnect(l))
-if(guest)l.on('open',()=>l.send({kind:'hi',name:nick,h:chosen}))}
-function online(code=''){
-if(!window.Peer)return toast('联机库未载入，请尝试直连')
-host=!code;mode='net';room=code||[...crypto.getRandomValues(new Uint8Array(7))].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('')
-party=host?[seat(chosen,nick)]:[];statusMsg('正在接入房间服务…')
-let a=peer=new Peer(host?'oathcn-v1-'+room:undefined,{debug:0})
-a.on('connection',l=>{if(host&&a===peer)wire(l,false);else l.close()})
-a.on('open',()=>{if(a!==peer)return
-if(host)statusMsg('房间已开启，分享邀请码给好友')
-else{statusMsg('正在连接房主…');wire(a.connect('oathcn-v1-'+room,{reliable:true,serialization:'json'}),true)}})
-a.on('disconnected',()=>{if(peer===a&&!started)statusMsg('房间服务断开，请重新建房')});a.on('error',e=>{if(a===peer&&!started)statusMsg((e.type==='peer-unavailable'?'房间不存在或房主已离开':'房间服务连接失败')+'，可改用直连')})
-setTimeout(()=>{if(peer===a&&!started&&(!a.open||!host&&!party.length))statusMsg('连接超时，请检查网络或改用直连')},14500)}
 function manual(asHost){
 if(!party.length){resetNet();host=asHost;mode='direct';if(host)party=[seat(chosen,nick)]}
 statusMsg(host?'直连模式 · 每位好友使用独立邀请串':'直连模式 · 请粘贴房主的邀请串')
@@ -107,4 +96,4 @@ $('answer').value=btoa(a.localDescription.sdp);out.textContent='已生成，请�
 }catch{out.textContent='连接串无效，请重新生成配对。'}}
 
 
-window.addEventListener('pagehide',()=>{if(!host)upstream?.send({kind:'leave'})})
+window.addEventListener('pagehide',()=>{if(relay)saveRoom();else if(!host)upstream?.send({kind:'leave'})})

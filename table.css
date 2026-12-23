@@ -86,3 +86,5 @@ dialog{width:min(490px,94vw);max-height:88dvh;color:#efe5cd;background:radial-gr
 .aidRay{position:fixed;transform-origin:left;height:4px;box-shadow:0 0 17px #48ffc7;background:#bcfff9;animation:aidTravel .75s both}
 @keyframes aidTravel{from{transform:scaleX(0)}55%{transform:scaleX(1)}to{opacity:0}}
 @media(max-width:420px){.power{gap:5px}.power button{padding:6px}.aidBtns button,.guardPanel button,.guardPanel small{font-size:11px}.guardPanel b{font-size:13px}}
+
+.roomKey{font:bold 19px monospace;letter-spacing:.1em;color:#ffdb85;user-select:all;margin:6px auto}.roomKey button{font-size:12px;padding:5px 9px}.controls button:disabled{opacity:.55}
